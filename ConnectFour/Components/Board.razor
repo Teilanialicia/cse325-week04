@@ -1,0 +1,172 @@
+﻿@inject GameState State
+
+<HeadContent>
+    <style>
+        .color-picker {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .color-box {
+            width: 40px;
+            height: 40px;
+            border: 2px solid black;
+            cursor: pointer;
+        }
+
+        .selected {
+            border: 4px solid white;
+            outline: 2px solid black;
+        }
+    </style>
+</HeadContent>
+
+<div style="
+    --board-bg: yellow;
+    --player1: @player1Color;
+    --player2: @player2Color;">
+    <h4>Player 1 Color</h4>
+    <div class="color-picker">
+        @* Shows the colors for player 1 *@
+        @foreach (string color in colors)
+        {
+            <div class="color-box @(player1Color == color ? "selected" : "")"
+                 style="background-color:@color"
+                 @onclick="() => ChangePlayer1Color(color)">
+            </div>
+        }
+    </div>
+
+    <h4>Player 2 Color</h4>
+    <div class="color-picker">
+        @* Shows the colors for player 2 *@
+        @foreach (string color in colors)
+        {
+            <div class="color-box @(player2Color == color ? "selected" : "")"
+                 style="background-color:@color"
+                 @onclick="() => ChangePlayer2Color(color)">
+            </div>
+        }
+    </div>
+
+    <nav>
+        @for (byte i = 0; i < 7; i++)
+        {
+            var col = i;
+            <span title="Click to play a piece" @onclick="() => PlayPiece(col)">🔽</span>
+        }
+    </nav>
+
+    <article>
+        @winnerMessage
+        <button style="@ResetStyle" @onclick="ResetGame">Reset the game</button>
+        <br />
+        <span class="alert-danger">@errorMessage</span>
+        <span class="alert-info">@CurrentTurn</span>
+    </article>
+
+    <div>
+        <div class="board">
+            @for (var i = 0; i < 42; i++)
+            {
+                <span class="container">
+                    <span></span>
+                </span>
+            }
+        </div>
+
+        @for (var i = 0; i < 42; i++)
+        {
+            <span class="@pieces[i]"></span>
+        }
+    </div>
+</div>
+
+@code {
+    private string[] pieces = new string[42];
+
+    private string winnerMessage = string.Empty;
+    private string errorMessage = string.Empty;
+
+    private string CurrentTurn =>
+        (winnerMessage == string.Empty)
+            ? $"Player {State.PlayerTurn}'s Turn"
+            : "";
+
+    private string ResetStyle =>
+        (winnerMessage == string.Empty)
+            ? "display:none;"
+            : "";
+
+    private string[] colors =
+    {
+        "red",
+        "green",
+        "blue",
+        "purple",
+        "orange",
+        "pink",
+        "black"
+    };
+
+    private string player1Color = "red";
+    private string player2Color = "green";
+
+    private void ChangePlayer1Color(string color)
+    {
+        if (color != player2Color)
+        {
+            player1Color = color;
+        }
+    }
+
+    private void ChangePlayer2Color(string color)
+    {
+        if (color != player1Color)
+        {
+            player2Color = color;
+        }
+    }
+
+    private void PlayPiece(byte col)
+    {
+        errorMessage = string.Empty;
+
+        try
+        {
+            var player = State.PlayerTurn;
+            var turn = State.CurrentTurn;
+            var landingRow = State.PlayPiece(col);
+
+            pieces[turn] = $"player{player} col{col} drop{landingRow}";
+        }
+        catch (ArgumentException ex)
+        {
+            errorMessage = ex.Message;
+        }
+
+        winnerMessage = State.CheckForWin() switch
+        {
+            GameState.WinState.Player1_Wins => "Player 1 Wins!",
+            GameState.WinState.Player2_Wins => "Player 2 Wins!",
+            GameState.WinState.Tie => "It's a tie!",
+            _ => ""
+        };
+    }
+
+    void ResetGame()
+    {
+        State.ResetBoard();
+
+        winnerMessage = string.Empty;
+        errorMessage = string.Empty;
+
+        pieces = new string[42];
+    }
+
+    protected override void OnInitialized()
+    {
+        State.ResetBoard();
+    }
+}
